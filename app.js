@@ -144,7 +144,7 @@ function openPage(id, isNew = false) {
   $("pageTitle").value = p.title; $("pageBody").value = p.body;
   $("pageMeta").textContent = `${findSection(p.sectionId)?.name || ""} · tạo lúc ${fmtDate(p.createdAt)}`;
   $("savedState").textContent = "Đã lưu";
-  $("viewList").hidden = true; $("viewEdit").hidden = false;
+  $("viewList").hidden = true; $("viewEdit").hidden = false; document.body.classList.add("editing");
   history.pushState({ page: id }, "");
   window.scrollTo(0, 0);
   if (isNew) setTimeout(() => $("pageBody").focus(), 50);
@@ -155,7 +155,7 @@ function closePage() {
   const p = findPage(ui.page);
   if (p && !p.deleted && !p.title.trim() && !p.body.trim()) { p.deleted = true; p.updatedAt = now(); save(); }
   ui.page = null;
-  $("viewEdit").hidden = true; $("viewList").hidden = false;
+  $("viewEdit").hidden = true; $("viewList").hidden = false; document.body.classList.remove("editing");
   renderList();
 }
 let editTimer;
@@ -236,7 +236,10 @@ let drive = JSON.parse(localStorage.getItem(KEY_DRIVE) || "{}"); // {folderId, d
 let token = null, tokenExp = 0, tokenClient = null, syncing = false, syncTimer = null, pendingToken = null;
 const saveDrive = () => localStorage.setItem(KEY_DRIVE, JSON.stringify(drive));
 
-function setSync(state, text) { $("syncDot").className = "dot " + state; $("syncText").textContent = text; }
+function setSync(state, text) {
+  document.querySelectorAll("[data-sync] .dot").forEach((d) => (d.className = "dot " + state));
+  document.querySelectorAll("[data-sync] .sync-text").forEach((t) => (t.textContent = text));
+}
 function initSyncBadge() {
   if (!CFG.GOOGLE_CLIENT_ID) return setSync("", "Chưa nối Drive");
   setSync(drive.lastSync ? "ok" : "", drive.lastSync ? "Drive" : "Nối Drive");
@@ -279,18 +282,20 @@ async function findFile(name, parent, mime) {
   return (await r.json()).files?.[0]?.id || null;
 }
 async function ensureFolder() {
-  if (drive.folderId) {
-    const r = await gapi(`/drive/v3/files/${drive.folderId}?fields=id,trashed`);
-    if (r.ok) { const f = await r.json(); if (!f.trashed) return drive.folderId; }
-  }
   const FOLDER = "application/vnd.google-apps.folder";
+  const rename = async (fid, name) => { if (name !== CFG.DRIVE_FOLDER_NAME) await gapi(`/drive/v3/files/${fid}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: CFG.DRIVE_FOLDER_NAME }) }); };
+  if (drive.folderId) {
+    const r = await gapi(`/drive/v3/files/${drive.folderId}?fields=id,name,trashed`);
+    if (r.ok) { const f = await r.json(); if (!f.trashed) { await rename(f.id, f.name); return drive.folderId; } }
+  }
   let id = await findFile(CFG.DRIVE_FOLDER_NAME, null, FOLDER);
+  for (const old of CFG.OLD_FOLDER_NAMES || []) { if (id) break; id = await findFile(old, null, FOLDER); if (id) await rename(id, old); }
   if (!id) {
     const r = await gapi("/drive/v3/files?fields=id", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: CFG.DRIVE_FOLDER_NAME, mimeType: FOLDER }) });
     id = (await r.json()).id;
   }
   if (drive.folderId && drive.folderId !== id) data.pages.forEach((p) => { p.fileId = null; p.exported = false; });
-  drive.folderId = id; drive.dataFileId = null; saveDrive();
+  drive.folderId = id; drive.dataFileId = null; drive.libFileId = null; saveDrive();
   return id;
 }
 async function upload(fileId, meta, content, mime) {
@@ -353,6 +358,8 @@ async function sync(interactive = false) {
       if (!id) id = await upload(null, { ...meta, parents: [folder] }, pageText(p), "text/plain");
       p.fileId = id; p.exported = true;
     }
+    // 2b. Thư viện đọc: bản nào mới hơn thì giữ
+    await syncLibrary(folder);
     // 3. Đẩy bản gộp lên Drive
     const json = JSON.stringify({ app: "so-tay-istar", version: 1, sections: data.sections, pages: data.pages });
     let id = await upload(drive.dataFileId, drive.dataFileId ? { name: DATA_FILE } : { name: DATA_FILE, parents: [folder], mimeType: "application/json" }, json, "application/json");
@@ -362,6 +369,7 @@ async function sync(interactive = false) {
     setSync("ok", "Đã đồng bộ");
     if (ui.page) { const p = findPage(ui.page); if (p && document.activeElement !== $("pageBody") && document.activeElement !== $("pageTitle")) { $("pageTitle").value = p.title; $("pageBody").value = p.body; } }
     else renderList();
+    if (!$("viewBook").hidden) renderBook();
     if (interactive) toast("Đã đồng bộ với Google Drive");
   } catch (e) {
     console.error(e);
@@ -374,16 +382,151 @@ function scheduleSync() {
   clearTimeout(syncTimer); syncTimer = setTimeout(() => sync(false), 8000);
 }
 
+/* ---------- Thư viện đọc: Sổ tay Hoàng và WIKI ---------- */
+const KEY_LIB = "so-tay-istar-thu-vien";
+const LIB_FILE = "thu-vien.json";
+let lib = null;
+try { lib = JSON.parse(localStorage.getItem(KEY_LIB)); } catch (e) {}
+ui.tab = "notes"; ui.chapter = null; ui.query = { hoang: "", wiki: "" };
+
+const fold = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+const curBook = () => lib?.sach?.find((b) => b.id === ui.tab);
+
+function showTab(tab) {
+  if (ui.page || ui.chapter) return;
+  ui.tab = tab;
+  document.querySelectorAll("#bottomNav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  $("viewList").hidden = tab !== "notes";
+  $("viewBook").hidden = tab === "notes";
+  if (tab === "notes") renderList(); else renderBook();
+  window.scrollTo(0, 0);
+}
+
+function renderBook() {
+  const box = $("bookBody"); box.innerHTML = "";
+  $("bookName").textContent = ui.tab === "hoang" ? "Sổ tay Hoàng" : "Wiki";
+  const book = curBook();
+  if (!book) {
+    const signedIn = !!drive.lastSync;
+    box.innerHTML = `<div class="locked"><h2>Tài liệu nội bộ</h2><p>${signedIn
+      ? "Tài liệu chưa có trên máy này. Bấm đồng bộ để tải về từ Drive ISTAR."
+      : "Phần này chỉ hiện sau khi đăng nhập tài khoản Google ISTAR, vì đây là tài liệu nội bộ."}</p>
+      <button class="btn-main" type="button" id="btnLibSync">${signedIn ? "Đồng bộ ngay" : "Đăng nhập Drive ISTAR"}</button></div>
+      <p class="lib-foot">Người quản lý nội dung: <button type="button" id="btnImport">nạp tài liệu từ file</button>.</p>`;
+    $("btnLibSync").onclick = () => sync(true);
+    $("btnImport").onclick = () => $("fileLib").click();
+    return;
+  }
+  const intro = document.createElement("p"); intro.className = "book-intro"; intro.textContent = book.mo_ta; box.appendChild(intro);
+  const inp = document.createElement("input");
+  inp.className = "search"; inp.type = "search"; inp.placeholder = ui.tab === "wiki" ? "Tìm trong Wiki, ví dụ: màu, giá, Người hùng" : "Tìm trong sổ tay, ví dụ: giá, hoài nghi";
+  inp.value = ui.query[ui.tab] || "";
+  box.appendChild(inp);
+  const list = document.createElement("div"); box.appendChild(list);
+  const draw = () => {
+    const q = fold(inp.value.trim()); ui.query[ui.tab] = inp.value;
+    list.innerHTML = "";
+    let lastGroup = null, count = 0;
+    book.chuong.forEach((c, i) => {
+      let snippet = "";
+      if (q) {
+        const hay = fold(c.tieu_de + " " + c.text); const at = hay.indexOf(q);
+        if (at < 0) return;
+        const tAt = fold(c.text).indexOf(q);
+        if (tAt >= 0) {
+          const a = Math.max(0, tAt - 50), b = Math.min(c.text.length, tAt + q.length + 70);
+          snippet = (a ? "…" : "") + esc(c.text.slice(a, tAt)) + "<mark>" + esc(c.text.slice(tAt, tAt + q.length)) + "</mark>" + esc(c.text.slice(tAt + q.length, b)) + (b < c.text.length ? "…" : "");
+        }
+      }
+      count++;
+      const g = ui.tab === "wiki" ? c.nhom : "";
+      if (g && g !== lastGroup) { const h = document.createElement("div"); h.className = "toc-group"; h.textContent = g; list.appendChild(h); lastGroup = g; }
+      const b = document.createElement("button"); b.type = "button"; b.className = "toc-item";
+      b.innerHTML = `${ui.tab === "hoang" && c.nhom ? `<div class="k">${esc(c.nhom)}</div>` : ""}<div class="t">${esc(c.tieu_de)}</div>${snippet ? `<div class="x">${snippet}</div>` : ""}`;
+      b.onclick = () => openChapter(i);
+      list.appendChild(b);
+    });
+    if (!count) list.innerHTML = `<p class="empty">Không tìm thấy mục nào có chữ "${esc(inp.value)}".</p>`;
+  };
+  inp.oninput = draw; draw();
+  const foot = document.createElement("p"); foot.className = "lib-foot";
+  foot.innerHTML = `Tài liệu cập nhật lúc ${fmtDate(lib.updatedAt)}. Người quản lý nội dung: <button type="button">nạp bản mới từ file</button>.`;
+  foot.querySelector("button").onclick = () => $("fileLib").click();
+  box.appendChild(foot);
+}
+
+function openChapter(i, push = true) {
+  const book = curBook(); const c = book?.chuong[i]; if (!c) return;
+  ui.chapter = { book: book.id, i };
+  $("bookCss").textContent = book.css || "";
+  const cls = c.id.startsWith("wg") ? "doc-md" : `doc-${book.id} doc-zoom`;
+  $("reader").innerHTML = `${c.nhom ? `<p class="r-nhom">${esc(c.nhom)}</p>` : ""}<h1>${esc(c.tieu_de)}</h1>
+    <div class="${cls}">${c.html}</div>${c.nguon ? `<p class="r-nguon">Nguồn: ${esc(c.nguon)}</p>` : ""}`;
+  $("chapPos").textContent = `${i + 1} / ${book.chuong.length}`;
+  $("btnPrev").style.visibility = i > 0 ? "visible" : "hidden";
+  $("btnNext").style.visibility = i < book.chuong.length - 1 ? "visible" : "hidden";
+  $("viewBook").hidden = true; $("viewChapter").hidden = false; document.body.classList.add("editing");
+  if (push) history.pushState({ chapter: i }, "");
+  window.scrollTo(0, 0);
+}
+function stepChapter(d) { if (ui.chapter) openChapter(ui.chapter.i + d, false); }
+function closeChapter() {
+  ui.chapter = null;
+  $("viewChapter").hidden = true; $("viewBook").hidden = false; document.body.classList.remove("editing");
+  renderBook();
+}
+
+function setLibrary(newLib) {
+  lib = newLib; localStorage.setItem(KEY_LIB, JSON.stringify(lib));
+  if (!$("viewBook").hidden) renderBook();
+}
+async function importLibrary(e) {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (d.app !== "so-tay-istar-thu-vien" || !Array.isArray(d.sach)) throw new Error("sai");
+    d.updatedAt = now(); setLibrary(d);
+    toast("Đã nạp tài liệu, đang đưa lên Drive");
+    sync(true);
+  } catch (err) { toast("File này không phải thư viện của Sổ tay ISTAR."); }
+}
+async function syncLibrary(folder) {
+  if (!drive.libFileId) { drive.libFileId = await findFile(LIB_FILE, folder); drive.libMod = null; }
+  if (drive.libFileId) {
+    const m = await gapi(`/drive/v3/files/${drive.libFileId}?fields=modifiedTime,trashed`);
+    const meta = m.status === 404 ? null : await m.json();
+    if (!meta || meta.trashed) { drive.libFileId = null; drive.libRemoteAt = 0; }
+    else if (meta.modifiedTime !== drive.libMod || !lib) {
+      const remote = await (await gapi(`/drive/v3/files/${drive.libFileId}?alt=media`)).json();
+      drive.libMod = meta.modifiedTime; drive.libRemoteAt = remote.updatedAt || 0;
+      if (!lib || drive.libRemoteAt > (lib.updatedAt || 0)) setLibrary(remote);
+    }
+  } else drive.libRemoteAt = 0;
+  if (lib && (lib.updatedAt || 0) > (drive.libRemoteAt || 0)) {
+    const body = JSON.stringify(lib);
+    let id = await upload(drive.libFileId, drive.libFileId ? { name: LIB_FILE } : { name: LIB_FILE, parents: [folder], mimeType: "application/json" }, body, "application/json");
+    if (!id) id = await upload(null, { name: LIB_FILE, parents: [folder], mimeType: "application/json" }, body, "application/json");
+    drive.libFileId = id; drive.libRemoteAt = lib.updatedAt;
+    drive.libMod = (await (await gapi(`/drive/v3/files/${id}?fields=modifiedTime`)).json()).modifiedTime;
+  }
+  saveDrive();
+}
+
 /* ---------- Gắn sự kiện ---------- */
 $("btnNew").onclick = newPage;
 $("btnSectionMenu").onclick = sectionMenu;
 $("btnBack").onclick = () => history.back();
 $("btnMore").onclick = pageMenu;
-$("btnSync").onclick = () => sync(true);
+document.querySelectorAll("[data-sync]").forEach((b) => (b.onclick = () => sync(true)));
+document.querySelectorAll("#bottomNav button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+$("btnChapBack").onclick = () => history.back();
+$("btnPrev").onclick = () => stepChapter(-1);
+$("btnNext").onclick = () => stepChapter(1);
+$("fileLib").onchange = importLibrary;
 $("pageTitle").addEventListener("input", onEdit);
 $("pageBody").addEventListener("input", onEdit);
 $("btnMic").onclick = () => (recOn ? stopMic() : startMic());
-window.addEventListener("popstate", () => { if (ui.page) closePage(); });
+window.addEventListener("popstate", () => { if (ui.page) closePage(); else if (ui.chapter) closeChapter(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) { flushEdit(); stopMic(); sync(false); } });
 window.addEventListener("online", () => sync(false));
 

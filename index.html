@@ -19,9 +19,7 @@
 <section id="viewList" class="view">
   <header class="top">
     <div class="brand"><img class="logo" src="assets/bieu-tuong.svg" alt="ISTAR"><span class="app-name">Sổ tay</span></div>
-    <button id="btnSync" class="sync" type="button" aria-label="Đồng bộ Google Drive">
-      <span class="dot" id="syncDot"></span><span id="syncText">Drive</span>
-    </button>
+    <button class="sync" type="button" data-sync aria-label="Đồng bộ Google Drive"><span class="dot"></span><span class="sync-text">Drive</span></button>
   </header>
 
   <nav class="tabs" id="tabs" aria-label="Các mục của sổ tay"></nav>
@@ -55,6 +53,38 @@
     <span id="micLabel">Nói</span>
   </button>
 </section>
+
+<!-- MÀN MỤC LỤC MỘT CUỐN -->
+<section id="viewBook" class="view" hidden>
+  <header class="top">
+    <div class="brand"><img class="logo" src="assets/bieu-tuong.svg" alt="ISTAR"><span class="app-name" id="bookName">Đọc</span></div>
+    <button class="sync" type="button" data-sync aria-label="Đồng bộ Google Drive"><span class="dot"></span><span class="sync-text">Drive</span></button>
+  </header>
+  <div class="book-body" id="bookBody"></div>
+</section>
+
+<!-- MÀN ĐỌC MỘT CHƯƠNG -->
+<section id="viewChapter" class="view" hidden>
+  <header class="top edit-top">
+    <button id="btnChapBack" class="ghost" type="button">&larr; Mục lục</button>
+    <span class="saved" id="chapPos"></span>
+    <span></span>
+  </header>
+  <article class="reader" id="reader"></article>
+  <nav class="chap-nav">
+    <button id="btnPrev" class="ghost" type="button">&larr; Mục trước</button>
+    <button id="btnNext" class="ghost" type="button">Mục sau &rarr;</button>
+  </nav>
+</section>
+
+<!-- THANH CHUYỂN PHẦN -->
+<nav class="bottom-nav" id="bottomNav">
+  <button type="button" data-tab="notes" class="on">Ghi chép</button>
+  <button type="button" data-tab="hoang">Sổ tay Hoàng</button>
+  <button type="button" data-tab="wiki">Wiki</button>
+</nav>
+<input type="file" id="fileLib" accept=".json,application/json" hidden>
+<style id="bookCss"></style>
 
 <!-- HỘP THOẠI -->
 <dialog id="dlg">
