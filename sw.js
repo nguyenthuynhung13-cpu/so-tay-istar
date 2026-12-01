@@ -1,5 +1,5 @@
 // Lưu sẵn vỏ app để mở được khi không có mạng. Đổi số phiên bản mỗi lần sửa app.
-const CACHE = "so-tay-istar-v4";
+const CACHE = "so-tay-istar-v5";
 const SHELL = ["./", "index.html", "style.css", "app.js", "config.js", "manifest.webmanifest",
   "assets/bieu-tuong.svg", "assets/icon-192.png", "assets/icon-512.png", "assets/apple-touch-icon.png"];
 

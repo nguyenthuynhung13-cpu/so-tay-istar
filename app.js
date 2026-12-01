@@ -241,7 +241,7 @@ function setSync(state, text) {
   document.querySelectorAll("[data-sync] .sync-text").forEach((t) => (t.textContent = text));
 }
 function initSyncBadge() {
-  if (!CFG.GOOGLE_CLIENT_ID) return setSync("", "Chưa nối Drive");
+  if (!CFG.GOOGLE_CLIENT_ID) return setSync("", "Chưa nối");
   setSync(drive.lastSync ? "ok" : "", drive.lastSync ? "Drive" : "Nối Drive");
 }
 function loadGIS() {
@@ -333,9 +333,9 @@ async function sync(interactive = false) {
     return;
   }
   if (syncing || !navigator.onLine) { if (interactive && !navigator.onLine) toast("Đang không có mạng, ghi chú vẫn lưu trong máy."); return; }
-  syncing = true; setSync("busy", "Đang đồng bộ");
+  syncing = true; setSync("busy", "Đang tải");
   try {
-    if (!(await getToken(interactive))) { setSync("", "Bấm để đồng bộ"); return; }
+    if (!(await getToken(interactive))) { setSync("", "Đồng bộ"); return; }
     flushEdit();
     const folder = await ensureFolder();
     // 1. Kéo dữ liệu trên Drive về rồi gộp, bản nào sửa sau thì giữ
@@ -373,7 +373,7 @@ async function sync(interactive = false) {
     if (interactive) toast("Đã đồng bộ với Google Drive");
   } catch (e) {
     console.error(e);
-    setSync("err", e.message === "auth" ? "Bấm để đồng bộ" : "Lỗi đồng bộ");
+    setSync("err", e.message === "auth" ? "Đồng bộ" : "Lỗi đồng bộ");
     if (interactive) toast(e.message === "auth" ? "Cần đăng nhập lại Google" : "Chưa đồng bộ được, ghi chú vẫn an toàn trong máy.");
   } finally { syncing = false; }
 }
