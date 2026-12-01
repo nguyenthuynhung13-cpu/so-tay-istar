@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-112 -112 224 224" width="1024" height="1024">
+<title>ISTAR</title>
+<defs>
+<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="102"><stop offset="0" stop-color="#103555"/><stop offset=".28" stop-color="#1B527A"/><stop offset=".62" stop-color="#316F97"/><stop offset=".85" stop-color="#4A85AC"/><stop offset="1" stop-color="#7EAFCB"/></radialGradient>
+</defs>
+<g>
+<g transform="rotate(0)"><g class="pt" style="--i:0"><path d="M0 -5 L31 -47 C27 -64 5.5 -70 0 -100 C-5.5 -70 -27 -65 -31 -47 Z" fill="url(#g)"/><path d="M0 -5 L31 -47 C27 -64 5.5 -70 0 -100 Z" fill="#FFFFFF" fill-opacity=".09"/></g></g>
+<g transform="rotate(72)"><g class="pt" style="--i:1"><path d="M0 -5 L31 -47 C27 -64 5.5 -70 0 -100 C-5.5 -70 -27 -65 -31 -47 Z" fill="url(#g)"/><path d="M0 -5 L31 -47 C27 -64 5.5 -70 0 -100 Z" fill="#FFFFFF" fill-opacity=".09"/></g></g>
+<g transform="rotate(144)"><g class="pt" style="--i:2"><path d="M0 -5 L31 -47 C27 -64 5.5 -70 0 -100 C-5.5 -70 -27 -65 -31 -47 Z" fill="url(#g)"/><path d="M0 -5 L31 -47 C27 -64 5.5 -70 0 -100 Z" fill="#FFFFFF" fill-opacity=".09"/></g></g>
+<g transform="rotate(216)"><g class="pt" style="--i:3"><path d="M0 -5 L31 -47 C27 -64 5.5 -70 0 -100 C-5.5 -70 -27 -65 -31 -47 Z" fill="url(#g)"/><path d="M0 -5 L31 -47 C27 -64 5.5 -70 0 -100 Z" fill="#FFFFFF" fill-opacity=".09"/></g></g>
+<g transform="rotate(288)"><g class="pt" style="--i:4"><path d="M0 -5 L31 -47 C27 -64 5.5 -70 0 -100 C-5.5 -70 -27 -65 -31 -47 Z" fill="url(#g)"/><path d="M0 -5 L31 -47 C27 -64 5.5 -70 0 -100 Z" fill="#FFFFFF" fill-opacity=".09"/></g></g>
+</g>
+<g class="rays" fill="#D3E7F2"><path transform="rotate(0)" d="M-1.4 -3 L0 -32 L1.4 -3 Z" fill-opacity=".75"/><path transform="rotate(36)" d="M-1.1 -3 L0 -19 L1.1 -3 Z" fill-opacity=".55"/><path transform="rotate(72)" d="M-1.4 -3 L0 -32 L1.4 -3 Z" fill-opacity=".75"/><path transform="rotate(108)" d="M-1.1 -3 L0 -19 L1.1 -3 Z" fill-opacity=".55"/><path transform="rotate(144)" d="M-1.4 -3 L0 -32 L1.4 -3 Z" fill-opacity=".75"/><path transform="rotate(180)" d="M-1.1 -3 L0 -19 L1.1 -3 Z" fill-opacity=".55"/><path transform="rotate(216)" d="M-1.4 -3 L0 -32 L1.4 -3 Z" fill-opacity=".75"/><path transform="rotate(252)" d="M-1.1 -3 L0 -19 L1.1 -3 Z" fill-opacity=".55"/><path transform="rotate(288)" d="M-1.4 -3 L0 -32 L1.4 -3 Z" fill-opacity=".75"/><path transform="rotate(324)" d="M-1.1 -3 L0 -19 L1.1 -3 Z" fill-opacity=".55"/></g>
+<circle r="3.2" fill="#E6F2F8"/>
+</svg>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4F7F9">
+<title>Sổ tay ISTAR</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira:wght@500;600&family=Montserrat:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- MÀN DANH SÁCH -->
+<section id="viewList" class="view">
+  <header class="top">
+    <div class="brand"><img class="logo" src="assets/bieu-tuong.svg" alt="ISTAR"><span class="app-name">Sổ tay</span></div>
+    <button id="btnSync" class="sync" type="button" aria-label="Đồng bộ Google Drive">
+      <span class="dot" id="syncDot"></span><span id="syncText">Drive</span>
+    </button>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="Các mục của sổ tay"></nav>
+
+  <div class="section-head">
+    <h1 id="sectionTitle">Ghi chú</h1>
+    <button id="btnSectionMenu" class="ghost small" type="button">Sửa mục</button>
+  </div>
+
+  <ul class="pages" id="pageList"></ul>
+  <p class="empty" id="emptyHint">Mục này chưa có trang nào. Bấm nút bên dưới để mở một trang&nbsp;mới.</p>
+
+  <button id="btnNew" class="fab" type="button">+ Trang mới</button>
+</section>
+
+<!-- MÀN VIẾT -->
+<section id="viewEdit" class="view" hidden>
+  <header class="top edit-top">
+    <button id="btnBack" class="ghost" type="button">&larr; Về mục</button>
+    <span class="saved" id="savedState">Đã lưu</span>
+    <button id="btnMore" class="ghost" type="button" aria-label="Tuỳ chọn trang">&#8942;</button>
+  </header>
+  <div class="paper">
+    <p class="meta" id="pageMeta"></p>
+    <input id="pageTitle" class="title-input" type="text" placeholder="Tiêu đề" autocomplete="off">
+    <textarea id="pageBody" class="body-input" placeholder="Viết ở đây, hoặc bấm nút micro để nói, máy sẽ chép thành&nbsp;chữ."></textarea>
+  </div>
+  <div class="interim" id="interim" hidden></div>
+  <button id="btnMic" class="mic" type="button" aria-label="Ghi âm thành chữ">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12h-2Z"/></svg>
+    <span id="micLabel">Nói</span>
+  </button>
+</section>
+
+<!-- HỘP THOẠI -->
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <h2 id="dlgTitle"></h2>
+    <p id="dlgText"></p>
+    <input id="dlgInput" type="text" autocomplete="off">
+    <div class="dlg-actions" id="dlgActions"></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
