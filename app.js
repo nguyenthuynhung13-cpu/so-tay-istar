@@ -203,8 +203,19 @@ function insertAtCursor(text) {
   const pos = (before + sep + chunk).length; ta.setSelectionRange(pos, pos);
   onEdit();
 }
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 function startMic() {
-  if (!SR) { dialog({ title: "Máy chưa hỗ trợ nói thành chữ", text: "Chị mở app bằng Chrome trên điện thoại thì mới dùng được nút này. Trong lúc chờ, chị có thể bấm vào ô viết rồi dùng nút micro trên bàn phím Gboard.", actions: [{ id: "ok", label: "Đã hiểu", cls: "primary" }] }); return; }
+  if (IOS || !SR) {
+    // iPhone: dùng đọc chính tả của bàn phím, ổn định hơn nhận giọng trong web app
+    const ta = $("pageBody"); ta.focus(); const end = ta.value.length; ta.setSelectionRange(end, end);
+    if (!localStorage.getItem(KEY + "-hint-dictation")) {
+      localStorage.setItem(KEY + "-hint-dictation", "1");
+      dialog({ title: "Nói thành chữ trên iPhone", text: IOS
+        ? "Bàn phím đã mở. Bấm biểu tượng micro ở góc dưới bên phải bàn phím rồi nói, máy sẽ chép thành chữ. Nói xong bấm lại biểu tượng đó để dừng. Nếu máy chép sai tiếng, giữ nút quả địa cầu để chuyển sang bàn phím Tiếng Việt trước khi nói."
+        : "Bấm biểu tượng micro trên bàn phím rồi nói, máy sẽ chép thành chữ.", actions: [{ id: "ok", label: "Đã hiểu", cls: "primary" }] });
+    } else toast("Bấm micro trên bàn phím để nói");
+    return;
+  }
   rec = new SR();
   rec.lang = CFG.SPEECH_LANG || "vi-VN"; rec.continuous = true; rec.interimResults = true;
   rec.onresult = (e) => {
@@ -240,7 +251,19 @@ function setSync(state, text) {
   document.querySelectorAll("[data-sync] .dot").forEach((d) => (d.className = "dot " + state));
   document.querySelectorAll("[data-sync] .sync-text").forEach((t) => (t.textContent = text));
 }
+async function syncChoice() {
+  const r = await dialog({ title: drive.localOnly ? "Đang dùng riêng trên máy này" : "Nối Google Drive",
+    text: drive.localOnly
+      ? "Ghi chép chỉ lưu trong máy này, không đưa lên Drive. Chỉ bật Drive khi máy dùng tài khoản Google ISTAR của Jane."
+      : "Đăng nhập Drive ISTAR thì ghi chép đồng bộ với các máy khác của cùng tài khoản. Nếu đây là máy của thành viên ê-kíp, chọn \"Chỉ dùng trên máy này\".",
+    actions: drive.localOnly
+      ? [{ id: "drive", label: "Bật Drive ISTAR" }, { id: "no", label: "Đóng", cls: "primary" }]
+      : [{ id: "local", label: "Chỉ dùng trên máy này" }, { id: "drive", label: "Đăng nhập Drive ISTAR", cls: "primary" }, { id: "no", label: "Huỷ" }] });
+  if (r.action === "local") { drive.localOnly = true; saveDrive(); initSyncBadge(); if (!$("viewBook").hidden) renderBook(); }
+  else if (r.action === "drive") { drive.localOnly = false; saveDrive(); sync(true); }
+}
 function initSyncBadge() {
+  if (drive.localOnly) return setSync("", "Trên máy");
   if (!CFG.GOOGLE_CLIENT_ID) return setSync("", "Chưa nối");
   setSync(drive.lastSync ? "ok" : "", drive.lastSync ? "Drive" : "Nối Drive");
 }
@@ -328,6 +351,7 @@ function pageFileName(p) {
   return `${sec} - ${ymd} - ${t}.txt`;
 }
 async function sync(interactive = false) {
+  if (drive.localOnly) { if (interactive) return syncChoice(); return; }
   if (!CFG.GOOGLE_CLIENT_ID) {
     if (interactive) dialog({ title: "Chưa nối Google Drive", text: "App đang lưu ghi chú ngay trong điện thoại. Phần đồng bộ Drive sẽ chạy sau khi khoá đăng nhập Google của tài khoản ISTAR được điền vào app.", actions: [{ id: "ok", label: "Đã hiểu", cls: "primary" }] });
     return;
@@ -408,12 +432,18 @@ function renderBook() {
   const book = curBook();
   if (!book) {
     const signedIn = !!drive.lastSync;
+    if (drive.localOnly) {
+      box.innerHTML = `<div class="locked"><h2>Tài liệu nội bộ</h2><p>Máy này dùng riêng, không nối Drive. Hãy nạp file tài liệu ISTAR đã được gửi cho bạn (tên file kết thúc bằng .json).</p>
+        <button class="btn-main" type="button" id="btnImport">Nạp tài liệu từ file</button></div>`;
+      $("btnImport").onclick = () => $("fileLib").click();
+      return;
+    }
     box.innerHTML = `<div class="locked"><h2>Tài liệu nội bộ</h2><p>${signedIn
       ? "Tài liệu chưa có trên máy này. Bấm đồng bộ để tải về từ Drive ISTAR."
       : "Phần này chỉ hiện sau khi đăng nhập tài khoản Google ISTAR, vì đây là tài liệu nội bộ."}</p>
       <button class="btn-main" type="button" id="btnLibSync">${signedIn ? "Đồng bộ ngay" : "Đăng nhập Drive ISTAR"}</button></div>
       <p class="lib-foot">Người quản lý nội dung: <button type="button" id="btnImport">nạp tài liệu từ file</button>.</p>`;
-    $("btnLibSync").onclick = () => sync(true);
+    $("btnLibSync").onclick = () => (signedIn ? sync(true) : syncChoice());
     $("btnImport").onclick = () => $("fileLib").click();
     return;
   }
@@ -486,8 +516,8 @@ async function importLibrary(e) {
     const d = JSON.parse(await f.text());
     if (d.app !== "so-tay-istar-thu-vien" || !Array.isArray(d.sach)) throw new Error("sai");
     d.updatedAt = now(); setLibrary(d);
-    toast("Đã nạp tài liệu, đang đưa lên Drive");
-    sync(true);
+    if (drive.localOnly || !drive.lastSync) toast("Đã nạp tài liệu vào máy");
+    else { toast("Đã nạp tài liệu, đang đưa lên Drive"); sync(true); }
   } catch (err) { toast("File này không phải thư viện của Sổ tay ISTAR."); }
 }
 async function syncLibrary(folder) {
@@ -517,7 +547,7 @@ $("btnNew").onclick = newPage;
 $("btnSectionMenu").onclick = sectionMenu;
 $("btnBack").onclick = () => history.back();
 $("btnMore").onclick = pageMenu;
-document.querySelectorAll("[data-sync]").forEach((b) => (b.onclick = () => sync(true)));
+document.querySelectorAll("[data-sync]").forEach((b) => (b.onclick = () => (drive.localOnly || !drive.lastSync ? syncChoice() : sync(true))));
 document.querySelectorAll("#bottomNav button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
 $("btnChapBack").onclick = () => history.back();
 $("btnPrev").onclick = () => stepChapter(-1);
